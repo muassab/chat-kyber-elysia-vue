@@ -1,56 +1,51 @@
+import { treaty } from "@elysiajs/eden";
+import type { App } from "api/app";
 import type { KyberServerResponse, MessageRow, RoomRow } from "./types";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: init?.body ? { "content-type": "application/json" } : undefined,
-  });
-  const text = await response.text();
-  const json = text ? (JSON.parse(text) as unknown) : undefined;
-  if (!response.ok) {
+export const client = treaty<App>(location.origin);
+
+type ErrorValue = { error?: unknown };
+
+function unwrap<T>(response: {
+  data: T | null;
+  error: { status: unknown; value: unknown } | null;
+}): T {
+  if (response.error) {
+    const { value, status } = response.error;
     const message =
-      json && typeof json === "object" && "error" in json && typeof json.error === "string"
-        ? json.error
-        : `HTTP ${response.status}`;
+      value && typeof value === "object" && typeof (value as ErrorValue).error === "string"
+        ? (value as { error: string }).error
+        : `HTTP ${String(status)}`;
     throw new Error(message);
   }
-  return json as T;
+  return response.data as T;
 }
 
-export function fetchRooms(): Promise<RoomRow[]> {
-  return request<RoomRow[]>("/api/rooms");
+export async function fetchRooms(): Promise<RoomRow[]> {
+  return unwrap(await client.api.rooms.get());
 }
 
-export function postRoom(slug: string, title: string): Promise<RoomRow> {
-  return request<RoomRow>("/api/rooms", {
-    method: "POST",
-    body: JSON.stringify({ slug, title }),
-  });
+export async function postRoom(slug: string, title: string): Promise<RoomRow> {
+  return unwrap(await client.api.rooms.post({ slug, title }));
 }
 
-export function postMessage(input: {
+export async function postMessage(input: {
   room: string;
   author: string;
   body: string;
   clientId: string;
 }): Promise<MessageRow> {
-  return request<MessageRow>("/api/messages", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+  return unwrap(await client.api.messages.post(input));
 }
 
-export function patchMessage(id: number, body: string): Promise<MessageRow> {
-  return request<MessageRow>(`/api/messages/${id}`, {
-    method: "PATCH",
-    body: JSON.stringify({ body }),
-  });
+export async function patchMessage(id: number, body: string): Promise<MessageRow> {
+  return unwrap(await client.api.messages({ id: String(id) }).patch({ body }));
 }
 
-export function deleteMessage(id: number): Promise<{ deleted: true; id: number }> {
-  return request<{ deleted: true; id: number }>(`/api/messages/${id}`, { method: "DELETE" });
+export async function deleteMessage(id: number): Promise<{ deleted: true; id: number }> {
+  return unwrap(await client.api.messages({ id: String(id) }).delete());
 }
 
-export function fetchKyberServer(): Promise<KyberServerResponse> {
-  return request<KyberServerResponse>("/api/kyber/server");
+export async function fetchKyberServer(): Promise<KyberServerResponse> {
+  return unwrap(await client.api.kyber.server.get());
 }

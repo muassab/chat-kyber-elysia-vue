@@ -75,5 +75,5 @@ export const messageRoutes = new Elysia()
     if (!deleted) {
       throw new HttpError(404, "NOT_FOUND", "message not found");
     }
-    return { deleted: true, id: deleted.id };
+    return { deleted: true as const, id: deleted.id };
   });
