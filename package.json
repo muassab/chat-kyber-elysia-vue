@@ -1,0 +1,24 @@
+{
+  "name": "kyber-elysia-vue-chat",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "bun --parallel --filter '*' dev",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "check": "bun check",
+    "typecheck:web": "bun run --filter web typecheck",
+    "build:web": "bun run --filter web build",
+    "test:e2e": "bunx playwright test",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
+    "db:psql": "docker exec -it kyber-chat-db psql -U postgres -d kyber_chat"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}
