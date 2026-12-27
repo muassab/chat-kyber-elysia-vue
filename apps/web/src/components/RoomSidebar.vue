@@ -39,6 +39,7 @@ function commitNickname(): void {
     <v-text-field
       v-model="draft"
       data-testid="nickname-input"
+      class="flex-grow-0 flex-shrink-0"
       label="Apelido"
       prepend-inner-icon="mdi-account-outline"
       variant="outlined"
@@ -47,7 +48,7 @@ function commitNickname(): void {
       @focusout="commitNickname"
       @keydown.enter="commitNickname"
     />
-    <div class="d-flex align-center justify-space-between">
+    <div class="d-flex align-center justify-space-between flex-shrink-0">
       <span class="text-overline text-medium-emphasis">Salas</span>
       <v-btn
         data-testid="new-room-btn"
@@ -57,7 +58,7 @@ function commitNickname(): void {
         @click="dialogOpen = true"
       />
     </div>
-    <v-list nav density="comfortable" class="pa-0">
+    <v-list nav density="comfortable" class="pa-0 flex-grow-1 overflow-y-auto">
       <v-list-item
         v-for="room in rooms"
         :key="room.slug"

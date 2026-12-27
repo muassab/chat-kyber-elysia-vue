@@ -56,6 +56,7 @@ export function useKyberChat(session: Session) {
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   let joinTimer: ReturnType<typeof setTimeout> | undefined;
+  let typingTimer: ReturnType<typeof setTimeout> | undefined;
   let lastTypingAt = 0;
   let nextLogId = 1;
   let disposed = false;
@@ -192,6 +193,7 @@ export function useKyberChat(session: Session) {
     if (slug === activeRoom.value) {
       return;
     }
+    clearTimeout(typingTimer);
     activeRoom.value = slug;
     messagesDesc.value = [];
     presence.value = [];
@@ -200,11 +202,13 @@ export function useKyberChat(session: Session) {
   }
 
   function notifyTyping(): void {
-    const now = Date.now();
-    if (now - lastTypingAt < TYPING_THROTTLE_MS) {
+    const elapsed = Date.now() - lastTypingAt;
+    if (elapsed < TYPING_THROTTLE_MS) {
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(notifyTyping, TYPING_THROTTLE_MS - elapsed);
       return;
     }
-    lastTypingAt = now;
+    lastTypingAt = Date.now();
     send({ type: "typing", room: activeRoom.value });
   }
 
@@ -218,6 +222,7 @@ export function useKyberChat(session: Session) {
     disposed = true;
     clearTimeout(retryTimer);
     clearTimeout(joinTimer);
+    clearTimeout(typingTimer);
     clearInterval(heartbeatTimer);
     socket?.close();
   });
@@ -236,15 +241,17 @@ export function useKyberChat(session: Session) {
     errorMessage,
     selectRoom,
     createRoom: (slug: string, title: string) => postRoom(slug, title).then(() => undefined),
-    sendMessage: (body: string) =>
-      run(() =>
+    sendMessage: (body: string) => {
+      clearTimeout(typingTimer);
+      return run(() =>
         postMessage({
           room: activeRoom.value,
           author: session.nickname.value.trim(),
           body,
           clientId: session.clientId.value,
         }),
-      ),
+      );
+    },
     editMessage: (id: number, body: string) => run(() => patchMessage(id, body)),
     deleteMessage: (id: number) => run(() => deleteMessage(id)),
     notifyTyping,

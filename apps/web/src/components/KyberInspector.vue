@@ -152,14 +152,14 @@ async function copy(command: string): Promise<void> {
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div class="d-flex flex-column fill-height">
-      <div class="d-flex align-center px-3 pt-3">
+      <div class="d-flex align-center px-3 pt-3 flex-shrink-0">
         <span class="text-subtitle-1 font-weight-bold">Kyber Inspector</span>
       </div>
-      <v-tabs v-model="tab" density="comfortable" color="primary">
+      <v-tabs v-model="tab" density="comfortable" color="primary" class="flex-shrink-0 border-b">
         <v-tab value="diffs" data-testid="inspector-tab-diffs">Live Diffs</v-tab>
         <v-tab value="worker" data-testid="inspector-tab-worker">Worker &amp; SQL</v-tab>
       </v-tabs>
-      <v-window v-model="tab" class="flex-grow-1 overflow-y-auto">
+      <v-window v-model="tab" class="flex-grow-1 overflow-y-auto min-h-0">
         <v-window-item value="diffs" class="pa-3">
           <div class="d-flex flex-wrap ga-1 mb-2">
             <v-chip
@@ -267,5 +267,9 @@ async function copy(command: string): Promise<void> {
 .metric-value {
   font-family: monospace;
   word-break: break-all;
+}
+
+.min-h-0 {
+  min-height: 0;
 }
 </style>
