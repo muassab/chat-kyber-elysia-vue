@@ -1,0 +1,18 @@
+app = "kyber-chat-db-test"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile.db"
+
+[env]
+  POSTGRES_USER = "postgres"
+  POSTGRES_DB = "kyber_chat"
+
+[mounts]
+  source = "kyber_pgdata"
+  destination = "/var/lib/postgresql"
+  initial_size = "1gb"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

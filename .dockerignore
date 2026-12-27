@@ -1,0 +1,11 @@
+node_modules
+apps/*/node_modules
+apps/web/dist
+.git
+.openidea
+playwright-report
+test-results
+docs
+e2e
+*.log
+.env*

@@ -5,6 +5,7 @@ import type { WatchHub } from "./kyber/watch-hub";
 import { kyberRoutes } from "./routes/kyber";
 import { messageRoutes } from "./routes/messages";
 import { roomRoutes } from "./routes/rooms";
+import { staticRoutes } from "./routes/static";
 import { wsRoutes } from "./routes/ws";
 
 export function createApp(hub: WatchHub) {
@@ -39,7 +40,8 @@ export function createApp(hub: WatchHub) {
     .use(roomRoutes)
     .use(messageRoutes)
     .use(kyberRoutes(hub))
-    .use(wsRoutes(hub));
+    .use(wsRoutes(hub))
+    .use(staticRoutes(process.env.STATIC_DIR));
 }
 
 export type App = ReturnType<typeof createApp>;
