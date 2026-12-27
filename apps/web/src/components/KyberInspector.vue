@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useClipboard } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
 import { useKyberServer } from "../composables/useKyberServer";
 import type { DiffLogEntry, KyberDiffPayload, WatchSource } from "../lib/types";
@@ -138,9 +139,7 @@ function clockTime(ts: number): string {
   return new Date(ts).toLocaleTimeString("pt-BR");
 }
 
-async function copy(command: string): Promise<void> {
-  await navigator.clipboard.writeText(command);
-}
+const { copy, copied, text: copiedText } = useClipboard({ legacy: true });
 </script>
 
 <template>
@@ -243,7 +242,10 @@ async function copy(command: string): Promise<void> {
                 <v-btn
                   size="x-small"
                   variant="text"
-                  icon="mdi-content-copy"
+                  :icon="
+                    copied && copiedText === snippet.command ? 'mdi-check' : 'mdi-content-copy'
+                  "
+                  :color="copied && copiedText === snippet.command ? 'success' : undefined"
                   @click="copy(snippet.command)"
                 />
               </div>

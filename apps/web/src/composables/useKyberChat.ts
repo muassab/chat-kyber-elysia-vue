@@ -1,4 +1,5 @@
-import { computed, onScopeDispose, shallowRef, watch, type Ref } from "vue";
+import { useIntervalFn, useThrottleFn, useWebSocket, watchDebounced } from "@vueuse/core";
+import { computed, shallowRef, type Ref } from "vue";
 import { deleteMessage, patchMessage, postMessage, postRoom } from "../lib/api";
 import { applyKyberDiff } from "../lib/apply-diff";
 import type {
@@ -33,7 +34,6 @@ function errorText(error: unknown): string {
 }
 
 export function useKyberChat(session: Session) {
-  const status = shallowRef<ConnectionStatus>("connecting");
   const activeRoom = shallowRef("geral");
   const rooms = shallowRef<RoomRow[]>([]);
   const roomStats = shallowRef<RoomStatsRow[]>([]);
@@ -51,20 +51,40 @@ export function useKyberChat(session: Session) {
     typing.value.filter((row) => row.client_id !== session.clientId.value),
   );
 
-  let socket: WebSocket | null = null;
-  let retryDelay = 500;
-  let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
-  let joinTimer: ReturnType<typeof setTimeout> | undefined;
-  let typingTimer: ReturnType<typeof setTimeout> | undefined;
-  let lastTypingAt = 0;
   let nextLogId = 1;
-  let disposed = false;
+  let typingGen = 0;
+
+  const heartbeat = useIntervalFn(
+    () => send({ type: "heartbeat", room: activeRoom.value }),
+    HEARTBEAT_MS,
+    { immediate: false },
+  );
+
+  const { status: wsStatus, send: wsSend } = useWebSocket(
+    `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`,
+    {
+      autoClose: true,
+      autoReconnect: {
+        delay: (retries) => Math.min(500 * 2 ** (retries - 1), MAX_RETRY_DELAY),
+      },
+      onConnected: () => {
+        sendJoin();
+        heartbeat.resume();
+      },
+      onDisconnected: () => heartbeat.pause(),
+      onMessage: (_ws, event) => handleMessage(JSON.parse(event.data) as ServerMessage),
+    },
+  );
+
+  const status = computed<ConnectionStatus>(() => {
+    if (wsStatus.value === "OPEN") {
+      return "open";
+    }
+    return wsStatus.value === "CONNECTING" ? "connecting" : "closed";
+  });
 
   function send(message: ClientMessage): void {
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(message));
-    }
+    wsSend(JSON.stringify(message), false);
   }
 
   function sendJoin(): void {
@@ -80,10 +100,7 @@ export function useKyberChat(session: Session) {
     });
   }
 
-  function scheduleJoin(): void {
-    clearTimeout(joinTimer);
-    joinTimer = setTimeout(sendJoin, JOIN_DEBOUNCE_MS);
-  }
+  watchDebounced(() => session.nickname.value, sendJoin, { debounce: JOIN_DEBOUNCE_MS });
 
   function applySnapshot(msg: Extract<ServerMessage, { type: "snapshot" }>): void {
     switch (msg.source) {
@@ -148,39 +165,6 @@ export function useKyberChat(session: Session) {
     }
   }
 
-  function scheduleReconnect(): void {
-    if (disposed) {
-      return;
-    }
-    retryTimer = setTimeout(connect, retryDelay);
-    retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY);
-  }
-
-  function connect(): void {
-    status.value = "connecting";
-    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${protocol}//${location.host}/ws`);
-    socket = ws;
-    ws.onopen = () => {
-      status.value = "open";
-      retryDelay = 500;
-      sendJoin();
-      heartbeatTimer = setInterval(
-        () => send({ type: "heartbeat", room: activeRoom.value }),
-        HEARTBEAT_MS,
-      );
-    };
-    ws.onmessage = (event: MessageEvent<string>) => {
-      handleMessage(JSON.parse(event.data) as ServerMessage);
-    };
-    ws.onclose = () => {
-      clearInterval(heartbeatTimer);
-      socket = null;
-      status.value = "closed";
-      scheduleReconnect();
-    };
-  }
-
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
       await action();
@@ -193,7 +177,7 @@ export function useKyberChat(session: Session) {
     if (slug === activeRoom.value) {
       return;
     }
-    clearTimeout(typingTimer);
+    typingGen += 1;
     activeRoom.value = slug;
     messagesDesc.value = [];
     presence.value = [];
@@ -201,33 +185,36 @@ export function useKyberChat(session: Session) {
     sendJoin();
   }
 
+  const sendTypingThrottled = useThrottleFn(
+    (gen: number, room: string) => {
+      if (gen === typingGen && room === activeRoom.value) {
+        send({ type: "typing", room });
+      }
+    },
+    TYPING_THROTTLE_MS,
+    true,
+    true,
+  );
+
   function notifyTyping(): void {
-    const elapsed = Date.now() - lastTypingAt;
-    if (elapsed < TYPING_THROTTLE_MS) {
-      clearTimeout(typingTimer);
-      typingTimer = setTimeout(notifyTyping, TYPING_THROTTLE_MS - elapsed);
-      return;
-    }
-    lastTypingAt = Date.now();
-    send({ type: "typing", room: activeRoom.value });
+    void sendTypingThrottled(typingGen, activeRoom.value);
   }
 
   function clearDiffLog(): void {
     diffLog.value = [];
   }
 
-  watch(() => session.nickname.value, scheduleJoin);
-
-  onScopeDispose(() => {
-    disposed = true;
-    clearTimeout(retryTimer);
-    clearTimeout(joinTimer);
-    clearTimeout(typingTimer);
-    clearInterval(heartbeatTimer);
-    socket?.close();
-  });
-
-  connect();
+  function sendMessage(body: string): Promise<void> {
+    typingGen += 1;
+    return run(() =>
+      postMessage({
+        room: activeRoom.value,
+        author: session.nickname.value.trim(),
+        body,
+        clientId: session.clientId.value,
+      }),
+    );
+  }
 
   return {
     status,
@@ -241,17 +228,7 @@ export function useKyberChat(session: Session) {
     errorMessage,
     selectRoom,
     createRoom: (slug: string, title: string) => postRoom(slug, title).then(() => undefined),
-    sendMessage: (body: string) => {
-      clearTimeout(typingTimer);
-      return run(() =>
-        postMessage({
-          room: activeRoom.value,
-          author: session.nickname.value.trim(),
-          body,
-          clientId: session.clientId.value,
-        }),
-      );
-    },
+    sendMessage,
     editMessage: (id: number, body: string) => run(() => patchMessage(id, body)),
     deleteMessage: (id: number) => run(() => deleteMessage(id)),
     notifyTyping,

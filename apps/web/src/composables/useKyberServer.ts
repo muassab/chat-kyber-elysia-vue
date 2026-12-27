@@ -1,4 +1,5 @@
-import { onScopeDispose, shallowRef, watch } from "vue";
+import { useIntervalFn } from "@vueuse/core";
+import { computed, shallowRef } from "vue";
 import { fetchKyberServer } from "../lib/api";
 import type { KyberServerResponse } from "../lib/types";
 
@@ -8,8 +9,6 @@ export function useKyberServer() {
   const data = shallowRef<KyberServerResponse | null>(null);
   const loading = shallowRef(false);
   const error = shallowRef<string | null>(null);
-  const autoRefresh = shallowRef(false);
-  let timer: ReturnType<typeof setInterval> | undefined;
 
   async function refresh(): Promise<void> {
     loading.value = true;
@@ -23,12 +22,11 @@ export function useKyberServer() {
     }
   }
 
-  watch(autoRefresh, (enabled) => {
-    clearInterval(timer);
-    timer = enabled ? setInterval(refresh, REFRESH_MS) : undefined;
+  const { isActive, pause, resume } = useIntervalFn(refresh, REFRESH_MS, { immediate: false });
+  const autoRefresh = computed<boolean>({
+    get: () => isActive.value,
+    set: (enabled) => (enabled ? resume() : pause()),
   });
-
-  onScopeDispose(() => clearInterval(timer));
 
   void refresh();
 
