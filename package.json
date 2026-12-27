@@ -8,7 +8,7 @@
     "dev": "bun --parallel --filter '*' dev",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
-    "check": "bun check",
+    "check": "bun check -p apps/api/tsconfig.json && bun check -p apps/web/tsconfig.json",
     "typecheck:web": "bun run --filter web typecheck",
     "build:web": "bun run --filter web build",
     "test:e2e": "bunx playwright test",
