@@ -35,7 +35,7 @@ watch(
 
 <template>
   <div class="d-flex flex-column fill-height">
-    <div class="px-4 py-3 border-b">
+    <div class="px-4 py-3 border-b flex-shrink-0">
       <div class="d-flex align-center ga-2">
         <span class="text-h6">#{{ roomSlug }}</span>
         <span class="text-medium-emphasis">{{ roomTitle }}</span>
@@ -54,7 +54,7 @@ watch(
         </v-chip>
       </div>
     </div>
-    <div ref="list" class="flex-grow-1 overflow-y-auto pa-4 d-flex flex-column ga-3">
+    <div ref="list" class="chat-list flex-grow-1 overflow-y-auto pa-4 d-flex flex-column ga-3">
       <div v-if="messages.length === 0" class="text-medium-emphasis">Nenhuma mensagem ainda.</div>
       <MessageItem
         v-for="message in messages"
@@ -64,7 +64,17 @@ watch(
         @delete="(id) => emit('delete', id)"
       />
     </div>
-    <TypingIndicator :typers="typers" />
-    <MessageComposer @send="(body) => emit('send', body)" @typing="emit('typing')" />
+    <TypingIndicator :typers="typers" class="flex-shrink-0" />
+    <MessageComposer
+      class="flex-shrink-0"
+      @send="(body) => emit('send', body)"
+      @typing="emit('typing')"
+    />
   </div>
 </template>
+
+<style scoped>
+.chat-list {
+  min-height: 0;
+}
+</style>

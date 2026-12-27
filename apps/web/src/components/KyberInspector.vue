@@ -185,7 +185,7 @@ const { copy, copied, text: copiedText } = useClipboard({ legacy: true });
               :data-source="entry.source"
               :data-kind="entry.event.kind"
               variant="tonal"
-              class="pa-2"
+              class="pa-2 flex-shrink-0"
             >
               <div class="d-flex align-center flex-wrap ga-1">
                 <v-chip size="x-small" variant="flat" :color="kindColor(entry.event.kind)">

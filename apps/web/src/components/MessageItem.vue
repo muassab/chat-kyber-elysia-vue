@@ -33,7 +33,7 @@ function save(): void {
 </script>
 
 <template>
-  <v-card data-testid="message-item" variant="tonal" rounded="lg" class="pa-3">
+  <v-card data-testid="message-item" variant="tonal" rounded="lg" class="pa-3 flex-shrink-0">
     <div class="d-flex align-center ga-2 mb-1">
       <span class="text-subtitle-2 font-weight-bold">{{ message.author }}</span>
       <span class="text-caption text-medium-emphasis">{{ time }}</span>
